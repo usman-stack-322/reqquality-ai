@@ -6,6 +6,7 @@ const SOURCE_LABELS = {
   ai_suggestion: 'AI Suggestion',
   ai_assumption: 'Assumption',
   confirmed: 'Confirmed',
+  cached: 'Cached',
 };
 
 const TONES = {
@@ -14,6 +15,7 @@ const TONES = {
   ai_suggestion: 'bg-accent-tint text-accent border-accent/25',
   ai_assumption: 'bg-warning-tint text-warning border-warning/25',
   confirmed: 'bg-success-tint text-success border-success/25',
+  cached: 'bg-warning-tint text-warning border-warning/30',
   'needs-confirmation': 'bg-warning-tint text-warning border-warning/30',
 };
 

@@ -11,7 +11,10 @@ backend/instance/
 backend/.certs/
 
 # Backend runtime logs
+*.log
 backend/server.*.log
+backend/server.stdout.log
+backend/server.stderr.log
 backend/local-server.*.log
 frontend/local-server.*.log
 backend/local-transport-tests.log

@@ -431,7 +431,14 @@ export default function RequirementDetails({
                 <section className="rounded-xl border border-line bg-surface p-5 shadow-xs space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h2 id="saved-analysis-title" className="text-base font-semibold text-ink">Saved Gemini Analysis</h2>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 id="saved-analysis-title" className="text-base font-semibold text-ink">Saved Gemini Analysis</h2>
+                        {savedAnalysis.cached && (
+                          <span className="inline-flex items-center rounded-md border border-warning/30 bg-warning-tint px-2 py-0.5 text-[11px] font-medium text-warning">
+                            Cached
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-muted">Side-by-side comparison and structured quality findings</p>
                     </div>
                     <ClipboardCheck className="size-4 text-accent" aria-hidden="true" />

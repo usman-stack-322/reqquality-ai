@@ -110,7 +110,7 @@ class ReliabilityTests(unittest.TestCase):
                     return old
                 self.assertEqual(run_analysis(self.payload, stale_worker), old)
             with patch('services.analysis_requests._now', return_value=194):
-                self.assertEqual(run_analysis(self.payload, lambda: self.fail('Cached result should be reused')), new)
+                self.assertEqual(run_analysis(self.payload, lambda: self.fail('Cached result should be reused')), {**new, 'cached': True})
 
     def test_overlapping_analysis_does_not_start_second_provider_call(self):
         from flask import g

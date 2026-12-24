@@ -32,7 +32,7 @@ const QUALITY = [
   ['testability', 'Testability issues'],
   ['conflicts', 'Conflict / inconsistency issues'],
   ['missing_criteria', 'Missing acceptance criteria'],
-  ['missing_tests', 'Missing test scenarios'],
+  ['missing_tests', 'Missing linked test cases'],
   ['high_risk', 'High / critical risk'],
   ['refinement', 'Needs refinement'],
 ];

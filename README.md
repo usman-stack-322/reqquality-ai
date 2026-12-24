@@ -54,7 +54,7 @@ Use two terminals to keep the backend and frontend running together.
 ### Terminal 1: backend
 
 ```powershell
-Set-Location "C:\Users\ua589\ReqQuality AI\backend"
+Set-Location ".\backend"
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe app.py
@@ -89,7 +89,7 @@ short secrets instead of generating per-worker keys.
 ### Terminal 2: frontend
 
 ```powershell
-Set-Location "C:\Users\ua589\ReqQuality AI\frontend"
+Set-Location ".\frontend"
 npm.cmd install
 npm.cmd run dev
 ```

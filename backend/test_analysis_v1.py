@@ -76,7 +76,7 @@ class VersionedAnalysisTests(unittest.TestCase):
     def test_cache_changes_with_version_context_and_generation_configuration(self):
         r = self.create()
         first = self.analyze(r)
-        self.assertEqual(self.analyze(r).json, first.json)
+        self.assertEqual(self.analyze(r).json, {**first.json, 'cached': True})
         self.assertEqual(self.provider.call_count,1)
         project = self.f.admin.get('/api/project').json['project']
         self.assertEqual(self.write('patch','/api/project',{'revision':project['revision'],'context':'Only supplied account facts apply.'},self.f.admin).status_code,200)
@@ -145,7 +145,7 @@ class VersionedAnalysisTests(unittest.TestCase):
         r = self.create()
         first = self.analyze(r)
         self.f.sql('DELETE FROM analysis_requests')
-        self.assertEqual(self.analyze(r).json,first.json)
+        self.assertEqual(self.analyze(r).json, {**first.json, 'cached': True})
         self.assertEqual(self.provider.call_count,1)
 
     def test_legacy_non_object_analysis_summary_does_not_break_analysis(self):

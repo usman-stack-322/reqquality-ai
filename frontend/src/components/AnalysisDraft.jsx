@@ -35,6 +35,11 @@ export default function AnalysisDraft({ analysis, edits, onChange, disabled = fa
     <fieldset disabled={disabled} className="space-y-4 rounded-xl border border-line bg-surface-alt/30 p-4">
       <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-accent">
         Editable proposal — original requirement stays unchanged
+        {analysis?.cached && (
+          <span className="ml-2 inline-flex items-center rounded-md border border-warning/30 bg-warning-tint px-2 py-0.5 text-[11px] font-medium normal-case tracking-normal text-warning">
+            Cached
+          </span>
+        )}
       </legend>
       <p className="text-xs text-muted">
         AI suggestions require stakeholder review. Missing values remain unresolved; saving does not approve this proposal.

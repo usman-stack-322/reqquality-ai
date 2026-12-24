@@ -60,8 +60,20 @@ export default function Dashboard({ user, section = 'dashboard' }) {
     type: '',
   });
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = search.trim();
+      setAppliedSearch((prev) => {
+        if (prev !== next) setPage(1);
+        return next;
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     setQueueFilters((prev) => ({
@@ -81,7 +93,7 @@ export default function Dashboard({ user, section = 'dashboard' }) {
           dashboardSnapshot.current?.userId === user?.id
             ? Promise.resolve(null)
             : fetch('/api/dashboard', { signal: controller.signal }),
-          fetch(`/api/requirements?view=summary&page=${page}&${new URLSearchParams(queueFilters)}`, { signal: controller.signal }),
+          fetch(`/api/requirements?view=summary&page=${page}&${new URLSearchParams({ ...queueFilters, ...(appliedSearch ? { q: appliedSearch } : {}) })}`, { signal: controller.signal }),
         ]);
         const [dashboardData, requirementsData] = await Promise.all([
           dashboardResponse ? dashboardResponse.json() : Promise.resolve(dashboardSnapshot.current.data),
@@ -126,11 +138,10 @@ export default function Dashboard({ user, section = 'dashboard' }) {
     }
     loadRequirements();
     return () => controller.abort();
-  }, [page, queueFilters, user?.id, retry]);
+  }, [page, queueFilters, appliedSearch, user?.id, retry]);
 
-  const visibleRequirements = requirements.filter((requirement) =>
-    requirement.title.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const visibleRequirements = requirements;
+  const hasActiveFilters = Boolean(appliedSearch || Object.values(queueFilters).some(Boolean));
 
   const meta = SECTION_META[section] || SECTION_META.dashboard;
   const totalRequirements =
@@ -344,11 +355,11 @@ export default function Dashboard({ user, section = 'dashboard' }) {
                 </label>
               ))}
               <label className="block space-y-1 text-xs font-medium text-muted">
-                <span>Search this page</span>
+                <span>Search all requirements</span>
                 <input
                   className={inputClass}
                   type="search"
-                  placeholder="Search by title…"
+                  placeholder="Search by ID, title, or description…"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
@@ -419,8 +430,8 @@ export default function Dashboard({ user, section = 'dashboard' }) {
             ) : (
               <EmptyState
                 icon={section === 'bugs' ? Bug : FileText}
-                title={requirements.length ? 'No requirements match these filters' : 'No saved requirements yet'}
-                description={requirements.length ? 'Try adjusting the filters or clearing your search query.' : 'Create a requirement draft to begin AI quality analysis and SQA traceability.'}
+                title={hasActiveFilters ? 'No requirements match these filters' : 'No saved requirements yet'}
+                description={hasActiveFilters ? 'Try adjusting the filters or clearing your search query.' : 'Create a requirement draft to begin AI quality analysis and SQA traceability.'}
               />
             )}
 

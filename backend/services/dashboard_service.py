@@ -22,7 +22,7 @@ def dashboard_summary():
     risk_counts = {field: int(totals[field] or 0) for field in ('low_risk_count', 'medium_risk_count', 'high_risk_count', 'critical_risk_count')}
     type_counts = {field: int(totals[field] or 0) for field in ('functional_count', 'non_functional_count', 'business_count')}
     average_risk_score = float(totals['average_risk_score'] or 0)
-    traceable_count = integrated['requirements_with_all_criteria_linked']
+    traceable_count = integrated['requirements_with_linked_cases']
     traceability_coverage = float(round(traceable_count * 100 / total_requirements, 1)) if total_requirements else 0.0
     status_counts=dict(zip(('pending_count','in_review_count','approved_count','needs_revision_count'),integrated['review_status_counts'].values()))
     states=integrated.pop('requirement_states')

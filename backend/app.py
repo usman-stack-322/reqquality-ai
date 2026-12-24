@@ -87,13 +87,35 @@ for database_error in DATABASE_UNAVAILABLE_ERRORS:
     app.register_error_handler(database_error, database_unavailable)
 
 from werkzeug.exceptions import HTTPException
+_HTTP_ERROR_MESSAGES = {
+    400: 'Invalid request.',
+    401: 'Authentication required.',
+    403: 'You do not have permission to perform this action.',
+    404: 'The requested resource was not found.',
+    405: 'Method not allowed for this endpoint.',
+    409: 'The request conflicts with the current state.',
+    413: 'Request body must be at most 1 MB.',
+    415: 'Unsupported media type. Send application/json.',
+    429: 'Too many requests. Please try again later.',
+    500: 'An unexpected server error occurred. Please try again.',
+}
+
 @app.errorhandler(HTTPException)
 def api_http_error(error):
-    return jsonify(error=error.description), error.code
+    default_msg = error.__class__.description
+    message = _HTTP_ERROR_MESSAGES.get(error.code, 'Request could not be completed.')
+    if error.description and error.description != default_msg:
+        message = error.description
+    return jsonify(error=message, code=error.name.lower().replace(' ', '_')), error.code
+
+@app.errorhandler(Exception)
+def unhandled_api_error(error):
+    app.logger.error('Unhandled API error endpoint=%s type=%s', request.endpoint, type(error).__name__)
+    return jsonify(error='An unexpected server error occurred. Please try again.', code='internal_server_error'), 500
 
 @app.errorhandler(413)
 def request_too_large(error):
-    return jsonify(error='Request body must be at most 1 MB.'), 413
+    return jsonify(error='Request body must be at most 1 MB.', code='request_entity_too_large'), 413
 
 def _resolve_cookie_samesite(local_http):
     raw = (os.getenv('COOKIE_SAMESITE') or 'Lax').strip().capitalize()

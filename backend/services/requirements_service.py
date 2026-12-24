@@ -129,6 +129,13 @@ def list_requirements():
                 clauses.append(f'{column}=?')
                 values.append(value)
                 if key=='status' and value=='Approved': clauses.append('reviewed_content_revision=content_revision')
+    q = (request.args.get('q') or '').strip()
+    if q:
+        if len(q) > 200:
+            return response_payload(error='Search must be 200 characters or fewer.'), 400
+        pattern = f'%{q}%'
+        clauses.append("(LOWER(title) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?) OR LOWER('REQ-' || CAST(id AS TEXT)) LIKE LOWER(?))")
+        values.extend([pattern, pattern, pattern])
     where = ' WHERE ' + ' AND '.join(clauses) if clauses else ''
     connection = get_connection()
     try:

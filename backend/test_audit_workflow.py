@@ -1,5 +1,6 @@
 """Authorization and complete workflow regressions; temporary SQLite, mocked AI/SMTP."""
 import json
+import os
 from io import BytesIO
 import unittest
 from pypdf import PdfReader
@@ -109,7 +110,13 @@ class AuditWorkflowTests(unittest.TestCase):
         self.assertNotIn('analyst@example.com', json.dumps(rows))
 
     def test_reset_limits_before_password_hashing(self):
-        with patch('services.password_reset_service.send_reset_email'):
+        smtp_env = {
+            'SMTP_HOST': 'smtp.example.test',
+            'SMTP_FROM': 'noreply@example.test',
+            'SMTP_USERNAME': '',
+            'PASSWORD_RESET_FRONTEND_URL': 'https://app.example.test',
+        }
+        with patch.dict(os.environ, smtp_env, clear=False), patch('services.password_reset_service.send_reset_email'):
             for _ in range(5):
                 self.assertEqual(self.guest.post('/api/auth/forgot-password', json={'email': 'missing@example.com'}).status_code, 200)
             self.assertEqual(self.guest.post('/api/auth/forgot-password', json={'email': 'missing@example.com'}).status_code, 429)

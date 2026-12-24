@@ -56,6 +56,7 @@ def analyze_requirement_endpoint(payload):
             if saved:
                 proposal = json.loads(saved['result'])
                 if verify_analysis(proposal, inputs):
+                    proposal['cached'] = True
                     return response_payload(proposal), 200
     finally:
         c.close()

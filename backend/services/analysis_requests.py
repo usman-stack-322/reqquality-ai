@@ -24,7 +24,9 @@ def run_analysis(data, generate):
             if not claimed:
                 row = c.execute('SELECT result FROM analysis_requests WHERE user_id=? AND input_hash=?',(uid,key)).fetchone()
                 if row and row['result']:
-                    return json.loads(row['result'])
+                    cached_result = json.loads(row['result'])
+                    cached_result['cached'] = True
+                    return cached_result
                 return {'status':'failed','code':'analysis_in_progress','retryable':True,'error':'This analysis is already running. Wait a moment before retrying.'}
     finally:
         c.close()
