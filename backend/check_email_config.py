@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
+from services.email_config import normalize_smtp_password
 
 
 def main():
@@ -21,7 +22,7 @@ def main():
     required = ['INVITATION_FRONTEND_URL', 'SMTP_HOST', 'SMTP_FROM']
     if os.getenv('SMTP_USERNAME'):
         required.append('SMTP_PASSWORD')
-    missing = [key for key in required if not os.getenv(key, '').strip()]
+    missing = [key for key in required if not (normalize_smtp_password(os.getenv(key)) if key == 'SMTP_PASSWORD' else os.getenv(key, '').strip())]
     if missing:
         print('Missing configuration: ' + ', '.join(missing))
         print('Add these values to backend/.env, then run this command again.')
@@ -54,8 +55,8 @@ def main():
         with transport(os.environ['SMTP_HOST'], port, **options) as smtp:
             if not use_ssl:
                 smtp.starttls(context=ssl.create_default_context())
-            if os.getenv('SMTP_USERNAME'):
-                smtp.login(os.environ['SMTP_USERNAME'], os.environ['SMTP_PASSWORD'])
+            if os.getenv('SMTP_USERNAME', '').strip():
+                smtp.login(os.environ['SMTP_USERNAME'].strip(), normalize_smtp_password(os.getenv('SMTP_PASSWORD')))
     except smtplib.SMTPAuthenticationError:
         print('SMTP authentication failed. Check the SMTP username and provider-issued password.')
         return 1

@@ -58,29 +58,25 @@ def initialize_invitations(connection):
     connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_pending_invitation_email ON user_invitations(lower(email)) WHERE status = 'pending'")
     connection.commit()
 
+from services.email_config import load_smtp_config
+
 def send_invitation(invitation, token):
-    base = os.getenv('INVITATION_FRONTEND_URL', '').rstrip('/')
-    parsed = urlsplit(base)
-    if parsed.scheme not in {'http', 'https'} or not parsed.netloc or parsed.query or parsed.fragment:
-        raise ValueError('Invalid frontend URL configuration')
-    host = os.environ['SMTP_HOST']
-    sender = os.environ['SMTP_FROM']
+    config = load_smtp_config(('INVITATION_FRONTEND_URL',))
     message = EmailMessage()
     message['Subject'] = 'Your ReqQuality AI invitation'
-    message['From'] = sender
+    message['From'] = config['sender']
     message['To'] = invitation['email']
-    message.set_content(f"Hello {invitation['name']},\n\nYou have been invited to ReqQuality AI as an {invitation['role']}.\nOpen {base}/accept-invitation?token={token}\n\nThis invitation expires after 24 hours and can only be successfully used once.\nEnter your invited email address, then set your password.\n")
-    use_ssl = os.getenv('SMTP_SSL', 'false').lower() == 'true'
+    message.set_content(f"Hello {invitation['name']},\n\nYou have been invited to ReqQuality AI as an {invitation['role']}.\nOpen {config['base_url']}/accept-invitation?token={token}\n\nThis invitation expires after 24 hours and can only be successfully used once.\nEnter your invited email address, then set your password.\n")
+    use_ssl = config['use_ssl']
     transport = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
     options = {'timeout': 15}
     if use_ssl:
         options['context'] = ssl.create_default_context()
-    with transport(host, int(os.getenv('SMTP_PORT', '465' if use_ssl else '587')), **options) as smtp:
+    with transport(config['host'], config['port'], **options) as smtp:
         if not use_ssl:
             smtp.starttls(context=ssl.create_default_context())
-        username = os.getenv('SMTP_USERNAME')
-        if username:
-            smtp.login(username, os.environ['SMTP_PASSWORD'])
+        if config['username']:
+            smtp.login(config['username'], config['password'])
         if smtp.send_message(message):
             raise RuntimeError('Recipient refused')
 
@@ -127,7 +123,8 @@ def create_services(app, get_connection, roles_required, csrf_required):
             app.logger.warning('Invitation email delivery failed invitation_id=%s error_type=%s smtp_code=%s', row['id'], type(error).__name__, smtp_code if isinstance(smtp_code, int) else None)
             connection.execute("UPDATE user_invitations SET delivery_status = 'failed' WHERE id = ?", (row['id'],))
             record_activity(connection, g.current_user, 'invitation_delivery_failed', 'invitation', row['id'], 'Invitation saved; email delivery failed')
-            return (response_payload(error='Invitation saved, but email delivery failed. Check email configuration and resend.', invitation_id=row['id']), 502)
+            detail = str(error) if isinstance(error, ValueError) and str(error).startswith('Missing email configuration:') else 'Check email configuration and resend.'
+            return (response_payload(error=f'Invitation saved, but email delivery failed. {detail}', invitation_id=row['id']), 502)
         connection.execute("UPDATE user_invitations SET delivery_status = 'sent' WHERE id = ?", (row['id'],))
         record_activity(connection, g.current_user, 'invitation_sent', 'invitation', row['id'], 'Invitation sent or regenerated')
         return (response_payload(message='Invitation saved and email sent.', invitation_id=row['id']), 201)

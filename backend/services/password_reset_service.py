@@ -12,27 +12,25 @@ from invitations import EMAIL, digest, now, stamp
 from database import DATABASE_ERRORS
 from services.rate_limit_service import check_rate_limit
 
+from services.email_config import load_smtp_config, normalize_smtp_password
+
 def send_reset_email(email, token):
-    base = os.getenv('PASSWORD_RESET_FRONTEND_URL') or os.getenv('INVITATION_FRONTEND_URL', '')
-    base = base.rstrip('/')
-    parsed = urlsplit(base)
-    if parsed.scheme not in {'http', 'https'} or not parsed.netloc or parsed.query or parsed.fragment:
-        raise ValueError('Invalid frontend URL configuration')
+    config = load_smtp_config(('PASSWORD_RESET_FRONTEND_URL', 'INVITATION_FRONTEND_URL'))
     message = EmailMessage()
     message['Subject'] = 'Reset your ReqQuality AI password'
-    message['From'] = os.environ['SMTP_FROM']
+    message['From'] = config['sender']
     message['To'] = email
-    message.set_content(f'Open {base}/#reset-password?token={token}\n\nThis link expires in one hour and can only be used once.\nIf you did not request this, you can ignore this email.\n')
-    use_ssl = os.getenv('SMTP_SSL', 'false').lower() == 'true'
+    message.set_content(f"Open {config['base_url']}/#reset-password?token={token}\n\nThis link expires in one hour and can only be used once.\nIf you did not request this, you can ignore this email.\n")
+    use_ssl = config['use_ssl']
     transport = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
     options = {'timeout': 15}
     if use_ssl:
         options['context'] = ssl.create_default_context()
-    with transport(os.environ['SMTP_HOST'], int(os.getenv('SMTP_PORT', '465' if use_ssl else '587')), **options) as smtp:
+    with transport(config['host'], config['port'], **options) as smtp:
         if not use_ssl:
             smtp.starttls(context=ssl.create_default_context())
-        if os.getenv('SMTP_USERNAME'):
-            smtp.login(os.environ['SMTP_USERNAME'], os.environ['SMTP_PASSWORD'])
+        if config['username']:
+            smtp.login(config['username'], config['password'])
         if smtp.send_message(message):
             raise RuntimeError('Recipient refused')
 from types import SimpleNamespace
@@ -54,7 +52,7 @@ def create_services(app, get_connection):
         base = os.getenv('PASSWORD_RESET_FRONTEND_URL') or os.getenv('INVITATION_FRONTEND_URL', '')
         parsed = urlsplit(base)
         if (not all(os.getenv(key, '').strip() for key in ('SMTP_HOST', 'SMTP_FROM'))
-                or (os.getenv('SMTP_USERNAME') and not os.getenv('SMTP_PASSWORD'))
+                or (os.getenv('SMTP_USERNAME', '').strip() and not normalize_smtp_password(os.getenv('SMTP_PASSWORD')))
                 or parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.query or parsed.fragment):
             # Availability is checked identically for known and unknown accounts.
             return response_payload(error='Password recovery is unavailable. Contact your administrator.'), 503

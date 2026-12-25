@@ -322,6 +322,73 @@ class InvitationTests(unittest.TestCase):
         self.assertEqual(self.accept(token, client=signed_in).status_code, 201)
         self.assertFalse(signed_in.get('/api/auth/me').json['authenticated'])
 
+    def test_30_send_invitation_strips_smtp_password_whitespace(self):
+        env = {
+            'INVITATION_FRONTEND_URL': 'https://www.reqqualityai.site/',
+            'SMTP_HOST': ' smtp.gmail.com ',
+            'SMTP_PORT': ' 587 ',
+            'SMTP_FROM': ' sender@gmail.com ',
+            'SMTP_USERNAME': ' sender@gmail.com ',
+            'SMTP_PASSWORD': 'abcd efgh ijkl mnop',
+            'SMTP_SSL': 'false',
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(inv.smtplib, 'SMTP') as transport:
+            smtp = transport.return_value.__enter__.return_value
+            smtp.send_message.return_value = {}
+            self.sender.stop()
+            try:
+                inv.send_invitation({'name': 'Invited Name', 'email': 'exact@example.com', 'role': 'SQA Engineer'}, 'test-token')
+            finally:
+                self.mail = self.sender.start()
+            transport.assert_called_once_with('smtp.gmail.com', 587, timeout=15)
+            smtp.starttls.assert_called_once()
+            smtp.login.assert_called_once_with('sender@gmail.com', 'abcdefghijklmnop')
+            message = smtp.send_message.call_args.args[0]
+            self.assertEqual(message['From'], 'sender@gmail.com')
+
+    def test_31_send_invitation_reports_missing_env_vars(self):
+        with patch.dict(os.environ, {'SMTP_USERNAME': 'sender@gmail.com', 'SMTP_PASSWORD': '   '}, clear=True):
+            self.sender.stop()
+            try:
+                with self.assertRaises(ValueError) as ctx:
+                    inv.send_invitation({'name': 'Invited Name', 'email': 'exact@example.com', 'role': 'Analyst'}, 'test-token')
+                message = str(ctx.exception)
+                for key in ('INVITATION_FRONTEND_URL', 'SMTP_HOST', 'SMTP_FROM', 'SMTP_PASSWORD'):
+                    self.assertIn(key, message)
+                self.assertNotIn('sender@gmail.com', message)
+                response = self.admin.post(
+                    '/api/admin/invitations',
+                    json={'name': 'Missing Config User', 'email': 'missing@example.com', 'role': 'Analyst'},
+                    headers={'X-CSRF-Token': 'admin-csrf'},
+                )
+                self.assertEqual(response.status_code, 502)
+                self.assertIn('Missing email configuration:', response.json['error'])
+                self.assertEqual(self.row(response.json['invitation_id'])['delivery_status'], 'failed')
+            finally:
+                self.mail = self.sender.start()
+
+    def test_32_password_reset_strips_smtp_password_whitespace_and_checks_missing_env(self):
+        from services import password_reset_service
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(ValueError) as ctx:
+                password_reset_service.send_reset_email('user@example.com', 'reset-token')
+            self.assertIn('SMTP_HOST', str(ctx.exception))
+            self.assertIn('SMTP_FROM', str(ctx.exception))
+        env = {
+            'INVITATION_FRONTEND_URL': 'https://www.reqqualityai.site',
+            'SMTP_HOST': 'smtp.gmail.com',
+            'SMTP_PORT': '587',
+            'SMTP_FROM': 'sender@gmail.com',
+            'SMTP_USERNAME': 'sender@gmail.com',
+            'SMTP_PASSWORD': 'wxyz 1234 abcd 5678',
+            'SMTP_SSL': 'false',
+        }
+        with patch.dict(os.environ, env, clear=True), patch.object(password_reset_service.smtplib, 'SMTP') as transport:
+            smtp = transport.return_value.__enter__.return_value
+            smtp.send_message.return_value = {}
+            password_reset_service.send_reset_email('user@example.com', 'reset-token')
+            smtp.login.assert_called_once_with('sender@gmail.com', 'wxyz1234abcd5678')
+
 
 if __name__ == '__main__':
     unittest.main()
